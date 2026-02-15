@@ -258,7 +258,14 @@ def process_markdown_formatting(text: str) -> str:
     """Convert Markdown formatting to ReportLab HTML.
     
     Uses non-greedy matching for better handling of multiple formatting markers.
+    Also sanitizes HTML to be valid XML for ReportLab's paragraph parser.
     """
+    # Sanitize HTML br tags: <br>, <br >, <BR> etc. → <br/>
+    text = re.sub(r'<br\s*/?>',  '<br/>', text, flags=re.IGNORECASE)
+    
+    # Escape bare & that aren't already part of an HTML entity
+    text = re.sub(r'&(?!amp;|lt;|gt;|quot;|apos;|#)', '&amp;', text)
+    
     # **bold** → <b>bold</b> (non-greedy)
     text = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', text)
     # *italic* → <i>italic</i> (non-greedy, exclude asterisks in content)
@@ -274,6 +281,10 @@ def process_content_with_tables(content: str, styles, report_level: str) -> list
     Returns a list of flowables (Paragraphs and Tables).
     """
     flowables = []
+    
+    # Pre-process: split lines that contain <br> or <br/> into separate lines
+    # LLMs sometimes pack multiple bullet points into one line separated by <br>
+    content = re.sub(r'<br\s*/?>', '\n', content, flags=re.IGNORECASE)
     
     # More robust table detection: find tables by looking for header + separator pattern
     # then greedily consume all following lines that look like table rows
@@ -493,6 +504,6 @@ def export_to_pdf(
         
         print(f"  📄 PDF generated: {clean_filename} ({pdf_size_kb:.1f} KB)")
         
-        return f'[DOWNLOAD_PDF]{{"filename": "{clean_filename}", "data": "{pdf_base64}"}}'
+        return f'[DOWNLOAD_PDF]{{"filename": "{clean_filename}", "status": "stored"}}'
     except Exception as e:
         return f"PDF generation error: {str(e)}"

@@ -4,10 +4,14 @@
 .env.development
 .env.production
 .env*.local
+backend/.env
+frontend/**/.env
 
 # Private keys and certificates
 *.pem
 *.key
+*.p12
+*.pfx
 
 # Python
 __pycache__/
@@ -30,12 +34,16 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+pip-log.txt
+pip-delete-this-directory.txt
 
 # Virtual environments
 venv/
 ENV/
 env/
 .venv/
+backend/venv/
+frontend/venv/
 
 # IDE
 .idea/
@@ -43,13 +51,60 @@ env/
 *.swp
 *.swo
 *~
+.project
+.classpath
+.settings/
+.claude/
 
 # OS
 .DS_Store
 Thumbs.db
+desktop.ini
+
+# Node.js / Frontend
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnp/
+.pnp.js
+.yarn/
+frontend/**/node_modules/
+frontend/**/dist/
+frontend/**/build/
+frontend/**/.cache/
 
 # Exports folder (generated files)
 exports/
+backend/exports/
+*.pdf
+*.docx
 
 # Logs
 *.log
+error.log
+backend/error.log
+backend/*.log
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+*.swp
+*~
+
+# Testing
+.coverage
+htmlcov/
+.pytest_cache/
+.tox/
+
+# Distribution / Build
+.dist/
+*.tar.gz
+*.zip

@@ -52,12 +52,27 @@ embeddings = GoogleGenerativeAIEmbeddings(
 # =====================================================
 COLLECTION_NAME = "user_documents"
 
-vector_store = PGVector(
-    embeddings=embeddings,
-    collection_name=COLLECTION_NAME,
-    connection=VECTOR_DB_URI,
-    use_jsonb=True,
-)
+_vector_store = None
+
+def get_vector_store():
+    """Lazy initialization of vector store"""
+    global _vector_store
+    if _vector_store is None:
+        try:
+            _vector_store = PGVector(
+                embeddings=embeddings,
+                collection_name=COLLECTION_NAME,
+                connection=VECTOR_DB_URI,
+                use_jsonb=True,
+            )
+            print("✅ Vector store initialized successfully")
+        except Exception as e:
+            print(f"⚠️  Warning: Could not initialize vector store: {e}")
+            print("   RAG features will be unavailable")
+            _vector_store = None
+    return _vector_store
+
+vector_store = None  # Will be initialized on first use
 
 print(f"✅ PGVector store initialized (collection: {COLLECTION_NAME})")
 
@@ -98,7 +113,11 @@ def search_knowledge_base(query: str, config: RunnableConfig) -> str:
         return "Error: No user_id found in configuration. Cannot search personal knowledge base."
 
     try:
-        docs = vector_store.similarity_search(
+        vs = get_vector_store()
+        if vs is None:
+            return "Error: Vector store is not available. RAG features are disabled."
+            
+        docs = vs.similarity_search(
             query,
             k=5,
             filter={"user_id": user_id},
@@ -151,7 +170,10 @@ def ingest_pdf(file_path: str, user_id: str, metadata: dict = None) -> int:
         if metadata:
             chunk.metadata.update(metadata)
 
-    vector_store.add_documents(chunks)
+    vs = get_vector_store()
+    if vs is None:
+        raise Exception("Vector store is not available")
+    vs.add_documents(chunks)
     print(f"✅ Ingested {len(chunks)} chunks from PDF: {file_path}")
     return len(chunks)
 
@@ -180,7 +202,10 @@ def ingest_text(text: str, user_id: str, source: str = "direct_input", metadata:
         }],
     )
 
-    vector_store.add_documents(chunks)
+    vs = get_vector_store()
+    if vs is None:
+        raise Exception("Vector store is not available")
+    vs.add_documents(chunks)
     print(f"✅ Ingested {len(chunks)} chunks from text: {source}")
     return len(chunks)
 
@@ -212,7 +237,10 @@ def ingest_image_description(
         },
     )
 
-    vector_store.add_documents([doc])
+    vs = get_vector_store()
+    if vs is None:
+        raise Exception("Vector store is not available")
+    vs.add_documents([doc])
     print(f"✅ Ingested image description: {image_filename}")
     return 1
 

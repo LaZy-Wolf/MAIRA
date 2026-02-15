@@ -1,14 +1,15 @@
 import { useState, memo } from 'react';
 import { cn } from "../lib/utils";
-import { User, Shield, FileDown, Pencil, Check, X, Copy, CheckCircle2, ChevronLeft, ChevronRight, FileText } from "lucide-react";
+import { User, Shield, FileDown, Pencil, Check, X, Copy, CheckCircle2, FileText, Image as ImageIcon } from "lucide-react";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import { BranchSwitcher } from './BranchSwitcher';
 import { VerificationScore } from './VerificationScore';
 import { VerificationBadge, type VerificationStatus } from './VerificationBadge';
 import { ReasoningBlock } from './ReasoningBlock';
+import { DownloadDialog } from './DownloadDialog';
 import type { VerificationData } from '../types/agent';
 
 interface MessageBubbleProps {
@@ -50,6 +51,7 @@ export const MessageBubble = memo(({
     const [isEditing, setIsEditing] = useState(false);
     const [editContent, setEditContent] = useState(content);
     const [copied, setCopied] = useState(false);
+    const [showDownloadDialog, setShowDownloadDialog] = useState(false);
 
     const displayContent = content
         .replace(/\[DOWNLOAD_DOCX\].*$/s, '')
@@ -83,20 +85,25 @@ export const MessageBubble = memo(({
         setIsEditing(false);
     };
 
-    const handleDownload = (e: React.MouseEvent) => {
-        e.preventDefault(); // Prevent default button behavior
-        e.stopPropagation(); // Prevent bubbling
-        
+    const handleDownloadClick = (e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setShowDownloadDialog(true);
+    };
+
+    const handleDownloadConfirm = (customFilename: string) => {
+        setShowDownloadDialog(false);
+        performDownload(customFilename);
+    };
+
+    const performDownload = (customFilename?: string) => {
         if (!download || !download.data) {
             console.error("Download data is missing");
-            alert("Download failed: No data available.");
+            toast.error("Download failed: No data available.");
             return;
         }
 
-        console.log('=== DOWNLOAD DEBUG ===');
-        console.log('Filename:', download.filename);
-        console.log('Data length:', download.data.length);
-        console.log('Data preview (first 100 chars):', download.data.substring(0, 100));
+        const filename = customFilename || download.filename;
 
         try {
             // Clean base64 string - remove data URI prefix, whitespace, and newlines
@@ -108,7 +115,7 @@ export const MessageBubble = memo(({
                 console.error("Invalid base64 characters detected!");
                 const invalidChars = base64Data.match(/[^A-Za-z0-9+/=]/g);
                 console.error("Invalid characters found:", invalidChars);
-                alert(`Download failed: Invalid base64 encoding. Found invalid characters: ${invalidChars?.join(', ')}`);
+                toast.error(`Download failed: Invalid base64 encoding`);
                 return;
             }
             
@@ -131,19 +138,19 @@ export const MessageBubble = memo(({
             const byteArray = new Uint8Array(byteNumbers);
 
             // Determine MIME type
-            const isPdf = download.filename.toLowerCase().endsWith('.pdf');
+            const isPdf = filename.toLowerCase().endsWith('.pdf');
             const mimeType = isPdf
                 ? 'application/pdf'
                 : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
             const blob = new Blob([byteArray], { type: mimeType });
-            
+
             // Create download link
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.style.display = 'none';
             a.href = url;
-            a.download = download.filename;
+            a.download = filename;
             
             document.body.appendChild(a);
             a.click();
@@ -157,7 +164,7 @@ export const MessageBubble = memo(({
             console.log('Download triggered successfully!');
         } catch (err) {
             console.error("Download failed:", err);
-            alert(`Failed to download file: ${err instanceof Error ? err.message : String(err)}`);
+            toast.error(`Failed to download file: ${err instanceof Error ? err.message : String(err)}`);
         }
     };
 
@@ -376,7 +383,7 @@ export const MessageBubble = memo(({
                         {download && (
                             <div className="mt-4 pt-4 border-t border-white/5">
                                 <button
-                                    onClick={handleDownload}
+                                    onClick={handleDownloadClick}
                                     className={`group/dl relative flex w-full items-center justify-between gap-4 overflow-hidden rounded-2xl p-5 border transition-all duration-500 ${download.filename.toLowerCase().endsWith('.pdf')
                                             ? 'bg-gradient-to-br from-red-600/10 to-rose-600/10 border-red-500/20 hover:border-red-500/40 hover:shadow-[0_0_30px_rgba(239,68,68,0.15)]'
                                             : 'bg-gradient-to-br from-blue-600/10 to-purple-600/10 border-blue-500/20 hover:border-blue-500/40 hover:shadow-[0_0_30px_rgba(59,130,246,0.15)]'
@@ -444,6 +451,16 @@ export const MessageBubble = memo(({
                         )}                    </>
                 )}
             </div>
+
+            {/* Download Rename Dialog */}
+            {download && (
+                <DownloadDialog
+                    isOpen={showDownloadDialog}
+                    defaultFilename={download.filename}
+                    onConfirm={handleDownloadConfirm}
+                    onCancel={() => setShowDownloadDialog(false)}
+                />
+            )}
         </div>
     );
 });
